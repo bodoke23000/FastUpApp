@@ -93,7 +93,8 @@ Browser checks are no longer blocked: every roadmap phase was checked in the bui
 Still not verified:
 - **Real phones**: scanning the printed QR labels, opening machine pages over the local network, and signing in through an HTTPS tunnel (`docs/DEMO.md` checklist).
 - **RF02 search** has no automated test; it was only used during the browser walkthroughs.
-- The external PostgreSQL driver test is configured for GitHub CI but skipped locally (no test database or Docker engine). CI has not run on GitHub, Docker deployment was not exercised, and nothing was pushed or deployed.
+- The external PostgreSQL driver test is skipped locally (no test database or Docker engine). It runs in GitHub CI, which passed on 15 December 2026 (run 2: syntax and offline shell checks, full suite, PostgreSQL 17). Docker deployment was not exercised and nothing was deployed.
+- Run 1 of that CI failed: the offline shell version had been computed from files with Windows line endings. Text files now use LF, and `.gitattributes` also pins `.svg` and `.webmanifest` to LF, so Windows and Linux checkouts produce the same shell version.
 - Long outages, browser storage eviction, shared-device policies, assistive technology, production-size load, real webhook delivery, TLS hosting and plant procedures require target-environment acceptance. A finite passing suite cannot establish that the app will never fail.
 
 ## Operational boundaries

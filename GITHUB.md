@@ -1,6 +1,6 @@
 # Upload the source to GitHub
 
-The project is prepared for a repository. No repository has been created or uploaded during this redesign.
+The project is published at https://github.com/bodoke23000/FastUpApp (app at the repository root). The steps below are for a new repository.
 
 After downloading a ZIP from GitHub, use **Extract All** before running `Start-FastUp.cmd`. Run the launcher inside the extracted folder beside `package.json` and `scripts`. The demo does not depend on an environment template; `.env.example` should still be included in the repository as an optional deployment reference.
 
@@ -19,7 +19,7 @@ git push -u origin main
 
 Before committing, the status should contain source, examples, migrations, tests and documentation. `.gitignore` excludes local databases, dependencies, backups, environment files and private keys. The release ZIP excludes these as well. Demo accounts and their documented password are synthetic evaluation fixtures; production explicitly disables demo mode.
 
-The included workflow runs syntax checks, the full local suite and an external PostgreSQL 17 integration test on Node 24. The database and password in the workflow are disposable test fixtures. The workflow has not run on GitHub yet. Its action versions follow the official [checkout](https://github.com/actions/checkout) and [setup-node](https://github.com/actions/setup-node) usage examples checked for this release.
+The included workflow runs syntax checks, the full local suite and an external PostgreSQL 17 integration test on Node 24. The database and password in the workflow are disposable test fixtures. It passed on GitHub on 15 December 2026. Its action versions follow the official [checkout](https://github.com/actions/checkout) and [setup-node](https://github.com/actions/setup-node) usage examples checked for this release.
 
 Uploading the source does not host the app. This project has a Node server and PostgreSQL backend; GitHub Pages alone cannot run it. Local evaluation and production deployment instructions are in `README.md`.
 
