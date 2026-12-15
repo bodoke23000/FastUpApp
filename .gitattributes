@@ -7,4 +7,6 @@
 *.yml text eol=lf
 *.md text eol=lf
 *.sh text eol=lf
+*.svg text eol=lf
+*.webmanifest text eol=lf
 *.cmd text eol=crlf

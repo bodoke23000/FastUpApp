@@ -1,4 +1,4 @@
-const CACHE='fast-up-shell-1.1.0-ddd1f54e2e23';
+const CACHE='fast-up-shell-1.1.0-cfd57d83a0ca';
 const FILES=['/','/index.html','/tokens.css','/components.css','/icons.js','/chips.js','/inter-latin.woff2','/app.js','/offline.js','/storage.js','/journal.js','/domain.js','/icon.svg','/logo-mark.svg','/manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
