@@ -1,0 +1,37 @@
+/* Public machine page (/m/:code). Uses tokens.css; phone first, no scripts. */
+* { box-sizing: border-box; }
+body.machine-page { margin: 0; background: var(--background); color: var(--ink); font: 400 16px/24px var(--font); -webkit-text-size-adjust: 100%; }
+.machine-page main { max-width: 560px; margin: 0 auto; padding: 20px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
+.machine-page h1 { margin: 4px 0 0; font-size: 24px; line-height: 32px; font-weight: 700; }
+.machine-page h2 { margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
+.machine-page p { margin: 0; }
+.machine-page .muted { color: var(--muted); }
+.machine-page .code { font-family: var(--mono); }
+.machine-brand { font-size: 13px; font-weight: 600; color: var(--muted); }
+.machine-code { font-size: 15px; font-weight: 600; color: var(--accent); }
+.machine-status { border: 1px solid; border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.machine-status-label { font-size: 20px; line-height: 28px; font-weight: 700; }
+.machine-status--operativa { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+.machine-status--atencion { background: var(--warning-soft); border-color: var(--warning); color: var(--warning); }
+.machine-status--detenida { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.machine-stop { color: var(--ink); font-size: 15px; }
+.machine-card { background: var(--surface); border: var(--border); border-radius: var(--radius); padding: 16px; }
+.machine-orders { list-style: none; margin: 0; padding: 0; }
+.machine-orders li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0; border-top: var(--border); font-size: 15px; }
+.machine-orders li:first-child { border-top: none; padding-top: 0; }
+.machine-orders .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 13px; line-height: 20px; font-weight: 600; background: var(--surface); }
+.tag--registrada { color: #6B7280; }
+.tag--asignada { color: #4F46E5; }
+.tag--en-proceso { color: #2563EB; }
+.tag--en-espera-de-repuesto { color: #B45309; }
+.tag--en-prueba { color: #0F766E; }
+.tag--alta, .tag--vencida { color: #DC2626; }
+.machine-facts { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.machine-facts dt { font-size: 13px; color: var(--muted); }
+.machine-facts dd { margin: 0; font-size: 15px; }
+.machine-actions { display: flex; flex-direction: column; gap: 8px; }
+.machine-button { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
+.machine-button--primary { background: var(--accent); border-color: var(--accent); color: #FFF; }
+.machine-button:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.machine-foot { font-size: 13px; line-height: 20px; }

@@ -8,11 +8,13 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server/index.js",
-    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js --dev-ui",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "check": "node scripts/check.js",
     "refresh-shell": "node scripts/shell.js --write",
     "demo": "node scripts/launch.js",
+    "demo:lan": "node scripts/launch.js --lan",
+    "qr": "node scripts/qr.js",
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "restore": "node --env-file-if-exists=.env scripts/backup.js restore"
   },

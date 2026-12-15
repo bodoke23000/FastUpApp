@@ -1,24 +1,24 @@
 # Requirements coverage — Fast Up 1.1
 
-This mapping uses the existing requirements document without amending it. Verification scope and outstanding acceptance work are in `VALIDATION.md`.
+This mapping uses the existing requirements document without amending it. Verification scope and outstanding acceptance work are in `VALIDATION.md`. **Evidence** names the automated tests (`test/…`) that exercise each requirement and, where noted, the browser checks recorded in `VALIDATION.md` (14 December 2026). The presentation steps in `docs/PRESENTACION.md` are rehearsed end to end by `presentation.test.js`.
 
-| Requirement | Implementation |
-| --- | --- |
-| RF01 — Asset record | Unique plant code, name, location/hierarchy, equipment type, brand/model/serial, criticality, status, usage meter and retirement history. |
-| RF02 — Search | Asset code, name, location, type, brand and serial; order search/status filters; global search routes to matching assets or orders. |
-| RF03 — Fault to order | Intake, review, reasoned rejection, creation/linking to existing work on the same asset; suggested priority and recorded overrides. |
-| RF04 — Assignment | Available technicians, specialties, workload planning, multiple technicians/lead, reassignment, assigned-work enforcement. |
-| RF05 — Intervention | Diagnosis, activity, cause/failure code, responsible person, dates, hours, time correction and historical costing. |
-| RF06 — Parts | Stock, receipts, reservations, consumption, partial returns, adjustments, historical costs and transaction/version checks. Offline quantities are provisional. |
-| RF07 — Attachments | Asset/order files up to 5 MB, protected download, offline capture and explicit encrypted preparation of existing files. |
-| RF08 — History | Orders, interventions, documents, readings, independent planned/unplanned stops and verified return to service. |
-| RF09 — Preventive work | Calendar/accumulated usage, fixed/floating intervals, suspension, controlled generation and alerts. |
-| RF10 — Lifecycle | Registered, assigned, executing, waiting for parts, testing, closed/cancelled; prerequisites, clearance, failed tests and supervisor reopening. |
-| RF11 — Reports | Period, asset, equipment-type and work-type filters; labor/material/other costs, failures, repair/restoration, downtime, qualified MTBF, CSV and print/PDF. |
-| RF12 — Historical Excel | XLSX/CSV staging, row validation, historic dates/author/order reference, explicit skipping, duplicates, provenance and dependency-safe reversal. |
-| Offline continuity | Encrypted workspace, durable-before-send journal, provisional views, drafts, attachment bytes, receipts, restart/reconnect recovery and conflict review. |
-| Roles/audit/security | Role/plant authorization, scrypt, session cookies, CSRF/origin checks, workspace-account binding, immutable audit and backups. HTTPS is a deployment requirement. |
-| Device support | Desktop/tablet layout, mobile navigation, touch forms and compact order cards. Real browser/device acceptance for this redesign remains outstanding. |
-| Performance | Fifty concurrent seeded submissions tested for integrity. Production-size p95 search, fifty active users and technician interaction time require representative acceptance measurements. |
+| Requirement | Implementation | Evidence |
+| --- | --- | --- |
+| RF01 — Asset record | Unique plant code, name, location/hierarchy, equipment type, brand/model/serial, criticality, status, usage meter and retirement history. | `scenarios`, `seed` (unique codes, integrity), `journal`, `admin-walkthrough` |
+| RF02 — Search | Asset code, name, location, type, brand and serial; order search/status filters; global search routes to matching assets or orders. | Browser only (search and filters used during the role walkthroughs). **No automated test.** |
+| RF03 — Fault to order | Intake, review, reasoned rejection, creation/linking to existing work on the same asset; suggested priority and recorded overrides. A machine's QR page opens the fault form for that machine. | `scenarios`, `presentation` (steps 3–4), `machine-page`; browser (QR → sign-in → prefilled form) |
+| RF04 — Assignment | Available technicians, specialties, workload planning, multiple technicians/lead, reassignment with history, assigned-work enforcement, notices to the assigned team only. | `assignment`, `part-requests` (targeted notices), `scenarios`, `presentation` (step 4); browser (team picker, desktop and phone) |
+| RF05 — Intervention | Diagnosis, activity, cause/failure code, responsible person, dates, hours, time correction and historical costing. | `scenarios`, `assignment`, `presentation` (step 5), `form-fields` (hours input accepts 0.75 / 1 h); browser |
+| RF06 — Parts | Stock, receipts, reservations, consumption, partial returns, adjustments, historical costs and transaction/version checks. Technicians request parts; supervision approves (reserving stock, or *por comprar*) or rejects. Offline quantities are provisional. | `scenarios`, `seed` (stock reconciliation), `part-requests`, `database`, `presentation` (steps 5–6); browser (technician, supervisor, warehouse) |
+| RF07 — Attachments | Asset/order files up to 5 MB, protected download, offline capture and explicit encrypted preparation of existing files. | `admin-walkthrough`, `offline` |
+| RF08 — History | Orders, interventions, documents, readings, independent planned/unplanned stops and verified return to service. *Estado de planta* shows each machine's condition and the longest open stops; public machine pages show status, open work and maintenance dates. | `scenarios`, `seed`, `plant-status`, `machine-page`, `presentation` (steps 1–2); browser |
+| RF09 — Preventive work | Calendar/accumulated usage, fixed/floating intervals, suspension, controlled generation and alerts. | `scenarios`, `database` (automation), `seed` |
+| RF10 — Lifecycle | Registered, assigned, executing, waiting for parts, testing, closed/cancelled; prerequisites, clearance, failed tests and supervisor reopening. Technicians are only offered the states they may use. | `scenarios`, `assignment`, `part-requests` (closing cancels pending requests), `presentation` (step 6); browser |
+| RF11 — Reports | Period, asset, equipment-type and work-type filters; labor/material/other costs, failures, repair/restoration, downtime, qualified MTBF, CSV and print/PDF. | `scenarios`, `seed`, `plant-status`, `presentation` (step 6 figures); browser |
+| RF12 — Historical Excel | XLSX/CSV staging, row validation, historic dates/author/order reference, explicit skipping, duplicates, provenance and dependency-safe reversal. | `scenarios`, `database` (XLSX parsing) |
+| Offline continuity | Encrypted workspace, durable-before-send journal, provisional views, drafts, attachment bytes, receipts, restart/reconnect recovery and conflict review. | `journal`, `offline`, `admin-walkthrough`, `assignment` and `part-requests` (offline sync once, conflicts, older cached copies) |
+| Roles/audit/security | Role/plant authorization, scrypt, session cookies, CSRF/origin checks, workspace-account binding, immutable audit and backups. Public machine pages expose no people, costs or notes and are off outside demo mode unless enabled. HTTPS is a deployment requirement. | `database`, `admin-walkthrough`, `machine-page`, per-role visibility in `part-requests`; browser (6 roles) |
+| Device support | Desktop/tablet layout, mobile navigation, touch forms and compact order cards. | Browser: every page for the 6 roles at desktop and 375 px, and order tabs at 375 px (no overflow, no unlabeled buttons). **Real phones are still to be checked** (see `docs/DEMO.md`). |
+| Performance | Fifty concurrent seeded submissions tested for integrity. Production-size p95 search, fifty active users and technician interaction time require representative acceptance measurements. | `database`; production-size measurements outstanding |
 
-The reference-led UI adds Inicio, grouped Mantenimiento with Preventivo/Correctivo/Por condición, Inventario, Reportes, Usuarios y permisos, Configuración, search, notifications and persistent connection/sync status. Condition maintenance uses actual inspection procedures, limits, measurements and linked corrective work. External sensor feeds or predictive models are not represented as connected services.
+The reference-led UI adds Inicio, Estado de planta, grouped Mantenimiento with Órdenes de trabajo, Solicitudes de repuesto, Preventivo/Correctivo/Por condición, Inventario, Reportes, Usuarios y permisos, Configuración, search, notifications and persistent connection/sync status. Condition maintenance uses actual inspection procedures, limits, measurements and linked corrective work. External sensor feeds or predictive models are not represented as connected services.

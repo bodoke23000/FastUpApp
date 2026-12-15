@@ -1,0 +1,66 @@
+/* Fast Up · Sistema de interfaz para trabajo en terreno */
+@font-face {
+  font-family: Inter;
+  src: url("./inter-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --font: Inter, system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --background: #F5F5F2;
+  --surface: #FFF;
+  --ink: #14181F;
+  --accent: #1F5FD6;
+  --assigned: #4F46E5;
+  --in-progress: #2563EB;
+  --muted: #4C5562;
+  --line: #CFD3D8;
+  --line-strong: #89919C;
+  --subtle: #EDEEEB;
+  --disabled: #E7E9EB;
+  --accent-hover: color-mix(in srgb, var(--accent) 84%, var(--ink));
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --success: #116342;
+  --success-soft: #E2F4EA;
+  --warning: #874600;
+  --warning-soft: #FFF0D4;
+  --danger: #AF242A;
+  --danger-soft: #FEEAEC;
+  --backdrop: rgb(20 24 31 / 42%);
+  --radius: 8px;
+  --border: 1px solid var(--line);
+  --focus: 3px solid var(--accent);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --tap: 44px;
+  --control: 48px;
+  --row: 48px;
+  --compact-row: 40px;
+  --icon: 20px;
+  --sidebar: 248px;
+  --topbar: 64px;
+  --status: 48px;
+  --bottom-nav: 0px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --bottom-space: calc(var(--status) + var(--bottom-nav) + var(--safe-bottom));
+}
+
+[data-density="compact"], .table--compact { --row: var(--compact-row); }
+@media (max-width: 700px) {
+  :root {
+    --control: 52px;
+    --topbar: 64px;
+    --bottom-nav: 64px;
+  }
+}

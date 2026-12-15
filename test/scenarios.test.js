@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {execute,project,reports} from '../server/domain.js';
-import {seedData} from '../server/seed.js';
+import {seedData} from './fixture.js';
 
 test('equipment type is editable and scopes reports to the matching equipment',()=>{const f=fixture();const a=f.run('asset.create',{code:'TYPE-001',name:'Equipment type fixture',location:'QA',equipmentType:'Bomba'});f.run('order.create',{assetId:a.id,title:'Type report fixture',type:'Correctiva'});const selected=reports(f.state,'plant-1',undefined,undefined,{equipmentType:'Bomba'});assert.equal(selected.open,1);assert.deepEqual(selected.assets.map(x=>x.id),[a.id]);f.run('asset.update',{id:a.id,equipmentType:'Motor'});assert.equal(reports(f.state,'plant-1',undefined,undefined,{equipmentType:'Bomba'}).open,0);assert.equal(reports(f.state,'plant-1',undefined,undefined,{equipmentType:'Motor'}).open,1);});
 

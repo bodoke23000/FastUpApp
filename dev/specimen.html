@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Fast Up · Componentes</title>
+  <link rel="icon" href="../icon.svg">
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../components.css">
+  <link rel="stylesheet" href="specimen.css">
+  <script defer src="../icons.js"></script>
+  <script defer src="../chips.js"></script>
+  <script defer src="specimen.js"></script>
+</head>
+<body class="specimen">
+  <header class="spec-header">
+    <div class="spec-inner">
+      <div class="spec-title">
+        <span class="brand"><span data-icon="gear"></span>Fast Up</span>
+        <h1>Componentes</h1>
+      </div>
+      <div class="spec-sizes" role="group" aria-label="Ancho de la vista">
+        <button type="button" data-size="auto" aria-pressed="true">Adaptable</button>
+        <button type="button" data-size="390" aria-pressed="false"><span data-icon="phone"></span>390 px</button>
+        <button type="button" data-size="1280" aria-pressed="false"><span data-icon="monitor"></span>1280 px</button>
+      </div>
+    </div>
+  </header>
+  <div class="spec-inner spec-controls">
+    <div class="spec-states" role="group" aria-label="Estado de los componentes">
+      <button type="button" data-mode="default" aria-pressed="true">Normal</button>
+      <button type="button" data-mode="hover" aria-pressed="false">Al pasar</button>
+      <button type="button" data-mode="focus" aria-pressed="false">Foco</button>
+      <button type="button" data-mode="disabled" aria-pressed="false">Deshabilitado</button>
+      <button type="button" data-mode="error" aria-pressed="false">Error</button>
+      <button type="button" data-mode="all" aria-pressed="false">Todos</button>
+    </div>
+    <span class="small muted spec-width" aria-live="polite"></span>
+  </div>
+  <div class="spec-viewport">
+    <main id="spec-canvas" data-width="auto" aria-label="Muestras de la interfaz">
+      <noscript>Activa JavaScript para ver los ejemplos.</noscript>
+    </main>
+  </div>
+  <dialog class="dialog" id="spec-modal" aria-labelledby="spec-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

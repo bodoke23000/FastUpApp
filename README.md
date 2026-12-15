@@ -4,7 +4,17 @@ JavaScript industrial maintenance application with a responsive Spanish interfac
 
 This is a working first release for local evaluation and a plant pilot. It is not a claim of certified safety compliance, independently audited security, or completed deployment into a customer's production infrastructure.
 
+## Preview the interface
+
+After installing dependencies and configuring your development environment, run `npm run dev` and open `/dev/specimen.html` on that server. These examples use sample data. The demo launcher and production server do not expose the catalogue.
+
+Choose **Adaptable**, **390 px** or **1280 px**. Select **Todos** to compare all five component states. Try searching for `P-104`, opening **Registrar intervención**, and switching the table between **Estándar** and **Compacta**.
+
+The app and preview share `public/tokens.css` and `public/components.css`. Inter and Lucide are bundled locally with their licenses. There is no frontend build step. After editing a cached app file, run `npm run refresh-shell` and `npm run check` to update and verify the offline cache.
+
 ## Run the local application
+
+If downloaded as a ZIP from GitHub, right-click the ZIP and choose **Extract All** first. Open the extracted `FastUpApp-main` folder and run the launcher from there. It must be beside `package.json`, `scripts`, `server` and `public`. Opening a launcher inside Windows' ZIP preview extracts only that file to a temporary folder; the application cannot run from that preview.
 
 Requires Node.js 24 or newer. From this directory:
 
@@ -14,6 +24,8 @@ npm run demo
 ```
 
 On Windows, double-click **`Start-FastUp.cmd`**. It finds Node.js (including the Codex-bundled runtime when present), installs missing dependencies from the official npm registry, and starts the local evaluation server. Node.js 24 is required. The optional `Start-FastUp.ps1` also launches an already installed evaluation instance. Open **http://localhost:3030**.
+
+The demo supplies its own local settings and does not require `.env` or `.env.example`. The example file is an optional configuration template for other startup/deployment modes. If an older GitHub download reports `.env.example: not found`, replace `scripts/launch.js` with the current version or download the current complete source package.
 
 Evaluation accounts share the password `FastUp-Demo-2026!`:
 
@@ -27,9 +39,40 @@ Evaluation accounts share the password `FastUp-Demo-2026!`:
 | manager@fastup.local | Maintenance management |
 | admin@fastup.local | Administrator |
 
-The first login asks you to create a **local encryption passphrase**. It encrypts this browser's cached records and pending changes. Keep it: the application cannot recover it. You can cancel to inspect the online interface, but recording changes requires an unlocked local copy. Production accounts are created separately; demonstration accounts are never enabled in production mode.
+These are the seven accounts with a one-click button on the sign-in page. The demo has 22 accounts in total, all with the same password and the pattern `<id>@fastup.local`: a night supervisor (`supervisor2`), technicians `tech3`–`tech11` (Mecánica, Eléctrica, Instrumentación, Lubricación, Neumática y refrigeración; `tech10` is marked unavailable), operators `operator2`–`operator5` and a night warehouse clerk (`warehouse2`).
+
+### Demo plant data
+
+The demo database is seeded with a fictional company, **Envases del Maule S.A. · Planta Talca**, a PET packaging plant (`server/seed.js`). It has 5 lines and 40 machines, 17 spare parts, 14 preventive plans and 12 months of history: about 230 closed corrective and preventive orders, with technician work entries, labor and parts costs, downtime, purchases, meter readings and verified monthly runtime for the last six complete months, so MTBF works per month in **Reportes**. All dates are relative to the day the database is created, and the data is the same every time for a given date.
+
+Showcase machines for the presentation:
+
+| Code | Story |
+| --- | --- |
+| C-003 Compresor | Down about 9 days. OT-0247 is waiting for REP-002: it needs 2 seals and there is 1 in stock. Ana Soto's request SR-0001 was approved for purchase (OC-4590). |
+| B-014 Bomba centrífuga | Recurring bearing failures (root-cause story) and two open fault reports. It has a standby pump, so its failures never stopped production. Carlos Rojas's request SR-0005 (2 × REP-001) waits for the supervisor: approve it live. |
+| CT-002, M-008, V-006 | Open orders in Asignada / Registrada states. |
+
+INY-002 (since yesterday), ETQ-001 (a few hours) and SOP-002 (planned format change) are also stopped. 13 orders are open, 3 of them overdue.
+
+The seed runs only when the database has no accounts. To load it into an existing evaluation database, stop the server, move or delete the `data/` folder (this discards local evaluation data), and launch again.
+
+In demo mode, Fast Up opens a separate encrypted local copy with a fixed, public demo passphrase. Use fictitious data only. Older copies protected by a personal passphrase remain available separately under **Copias cifradas disponibles**.
+
+Outside demo mode, the first login asks you to create a **local encryption passphrase**. It encrypts this browser's cached records and pending changes. Keep it: the application cannot recover it. You can cancel to inspect the online interface, but recording changes requires an unlocked local copy. Production accounts are created separately; demonstration accounts are never enabled in production mode.
 
 The demo uses **PGlite**, an embedded PostgreSQL engine, so it does not need Docker. Data persists in `data/`. Standard server PostgreSQL uses the same SQL migration and domain logic through the `pg` driver.
+
+### QR labels and the presentation
+
+Each showcase machine gets a QR label that opens its public page `/m/<code>` (status, stop time, open work orders, maintenance dates; no login and no names or costs). From there, *Reportar una falla* signs in and opens the fault form for that machine.
+
+```sh
+npm run demo:lan                        # serve on the local network and print the address
+npm run qr -- http://192.168.1.20:3030  # 5 PNGs + qr/imprimir.html (A4 print sheet)
+```
+
+Phones on plain `http://` can open the machine pages but cannot sign in (the encrypted local copy needs HTTPS). For signing in on phones, use an HTTPS tunnel and `npm run demo -- --origin https://…`. See [docs/DEMO.md](docs/DEMO.md) for both setups and the presentation-day checklist, and [docs/PRESENTACION.md](docs/PRESENTACION.md) for the 6-step presentation script (rehearsed automatically by `test/presentation.test.js`). Start from fresh demo data on the day with `npm run demo -- --reset`; the previous data is kept as `data-previous-<date>`. Outside demo mode, machine pages are off unless `PUBLIC_MACHINE_PAGES=true`.
 
 ### If port 3030 is already in use
 
@@ -61,6 +104,10 @@ No hosted PostgreSQL service or cloud account was provisioned. Docker access was
 ## Implemented workflows
 
 - Role-specific navigation and server-side permissions for administrator, supervisor, technician, operator, warehouse, and management. Users can belong to multiple plants. Administrators manage availability, skills, shifts, costing rates, and account activation.
+- **Estado de planta** (all roles): a green/amber/red board of every machine, grouped by line, and a ranking of open stops, longest first, with time stopped, reason, linked order and what it is waiting for. Red (*Detenida*) means an open unplanned stop. Amber (*Atención*) means an open planned stop, an open Alta-priority order, an overdue open order or a fault report waiting for review. Everything else is green (*Operativa*). The counters filter the board, and tiles open the machine's detail. It is calculated on the device from the records the user can see (`plantStatus` in `public/domain.js`), so it works offline. Operators see stops and their own fault reports, not orders.
+- **Machine pages and QR labels**: public, read-only `/m/<code>` pages behind printed QR labels, with a link that opens the fault form for that machine after sign-in (works offline through the outbox).
+- **Spare-part requests**: a technician on the order's team requests a catalog part from the order's *Repuestos* tab, online or offline. Supervisors approve or reject (a reason is required) from *Solicitudes de repuesto*, where the sidebar shows how many are pending. Approval reserves free stock for the order or, without enough stock, marks the request *Por comprar*; the warehouse sees approved requests and how much was delivered. The requester is notified personally.
+- **Team assignment** (supervisor): the assign dialog lists every active technician with specialty, shift, open workload and availability. Unavailable technicians cannot be added. The supervisor ticks the team and picks the lead (*Responsable*); on reassignment the current team is pre-ticked. The order shows the lead first, and its history tab lists each change (who joined or left, by whom, why). Assignment works offline through the encrypted outbox.
 - Asset hierarchy, unique codes, manufacturer/model/serial information, relocation, QR labels, meter readings, meter replacement accumulation, retirement, and preserved maintenance history.
 - Short fault reports; accept into a new order, reject with a reason, or link multiple reports to one existing open order on the same asset.
 - Direct, corrective, preventive, inspection, and improvement work; planning dates, due dates, priority, estimated hours, assignment, reassignment, and version-controlled edits.
@@ -147,7 +194,7 @@ npm run check
 npm test
 ```
 
-The scenario suite covers the previously discussed acceptance cases, PostgreSQL transaction rollback, concurrent stock edits, idempotency, permissions, append-only audit, XLSX parsing, encrypted device persistence, and backup restore. A 50-submission seeded-data concurrency test checks integrity and reports observed latency. It is not a production-size capacity certification or a guarantee across untested networks/devices.
+Domain scenario tests use a small, fixed plant (`test/fixture.js`); `test/seed.test.js` checks the demo dataset's integrity (references, stock reconciliation, no overlapping work or stops, determinism) and the C-003 story. The scenario suite covers the previously discussed acceptance cases, PostgreSQL transaction rollback, concurrent stock edits, idempotency, permissions, append-only audit, XLSX parsing, encrypted device persistence, and backup restore. A 50-submission seeded-data concurrency test checks integrity and reports observed latency. It is not a production-size capacity certification or a guarantee across untested networks/devices.
 
 The 1.1 redesign includes phone, tablet and desktop CSS layouts. Browser inspection of this redesign was blocked by the saved browser permission policy in the development session, including after the user approved access; these layouts and service-worker installation remain visually unverified. See `VALIDATION.md` for the exact scope tested. Physical iOS/Android installation, long outages, shared-device policies, production PostgreSQL deployment, accessibility assistive technology, and plant-specific safety procedures need validation in the target environment.
 

@@ -1,0 +1,113 @@
+/* Standalone specimen. It consumes the same components and tokens as the app. */
+.specimen { --bottom-space: 0px; }
+.spec-header { background: var(--surface); border-bottom: var(--border); }
+.spec-inner, #spec-canvas { margin-inline: auto; width: 100%; max-width: 1280px; }
+.spec-inner, .spec-title, .spec-sizes, .spec-states { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.spec-inner { padding: 16px 32px; justify-content: space-between; gap: 16px; }
+.spec-title { gap: 16px; }
+.spec-title h1 { font-size: 16px; line-height: 24px; font-weight: 550; letter-spacing: 0; color: var(--muted); border-left: var(--border); padding-left: 16px; }
+.specimen [data-icon] { display: inline-flex; }
+.spec-sizes { gap: 4px; }
+.spec-sizes button, .spec-states button, .spec-density button { min-height: var(--tap); padding: 8px 12px; }
+.spec-sizes button, .spec-density button { --button-bg: transparent; --button-stroke: transparent; }
+.spec-states button { --button-stroke: var(--line); }
+.spec-sizes button[aria-pressed="true"], .spec-density button[aria-pressed="true"] {
+  --button-bg: var(--accent-soft); --button-stroke: var(--accent); color: var(--accent); --button-hover: var(--accent-soft);
+}
+.spec-states button[aria-pressed="true"] {
+  --button-bg: var(--ink); --button-stroke: var(--ink); --button-ink: var(--surface); --button-hover: var(--ink);
+}
+.spec-controls { padding-block: 16px; }
+.spec-width { font-variant-numeric: tabular-nums; }
+.spec-viewport { overflow-x: auto; }
+#spec-canvas { container: example / inline-size; }
+#spec-canvas[data-width="390"] { width: 390px; }
+#spec-canvas[data-width="1280"] { width: 1280px; }
+.spec-set { padding: 0 32px 32px; }
+.spec-set + .spec-set { margin-top: 16px; border-top: 1px solid var(--line-strong); padding-top: 24px; }
+.spec-set > .spec-mode { font-size: 24px; line-height: 32px; margin-bottom: 20px; }
+.spec-set > section, .spec-set > .spec-pair { border-top: var(--border); padding-top: 24px; margin-bottom: 24px; }
+.spec-set .module-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 16px; }
+.spec-set .module-title .small { font-size: 14px; }
+.spec-set .order-panel h2 { font-size: 24px; line-height: 32px; }
+.spec-set .order-panel .toolbar { align-items: center; margin-bottom: 16px; }
+.spec-search { position: relative; }
+.spec-search > .icon { position: absolute; left: 12px; top: calc(50% - 10px); color: var(--muted); }
+.spec-search input { padding-left: 40px; }
+.spec-set .spec-results, .spec-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.spec-pair { gap: 32px; }
+.spec-pair > section { min-width: 0; }
+.spec-results .card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.spec-results h3 { margin-top: 0; font-size: 18px; line-height: 24px; }
+.spec-results .card-header .code { font-size: 15px; font-weight: 650; }
+.spec-results .card-meta { margin-top: auto; border-top: var(--border); padding-top: 12px; }
+.spec-results .card p { font-size: 14px; color: var(--muted); }
+.spec-results .card p .asset-code { color: var(--ink); }
+.spec-set .row { gap: 12px; }
+.spec-set .table-wrap { max-height: 244px; }
+.spec-set .table { min-width: 720px; }
+.spec-set .table .code { white-space: nowrap; }
+.spec-set .table .chip { white-space: nowrap; }
+.spec-set .table tr.is-focus { outline-offset: -3px; }
+.specimen .spec-pair .tabs { margin-bottom: 16px; }
+.specimen .spec-pair .tab { font-size: 14px; }
+.spec-set .spec-density { display: flex; gap: 4px; }
+.spec-set .empty-state { padding-left: 0; }
+.spec-set .dialog { width: 100%; max-height: none; }
+.spec-set .dialog-head { position: static; }
+.spec-set .dialog-body, #spec-modal .dialog-body { display: grid; gap: 16px; }
+.spec-set .action-bar { position: static; margin-top: 0; }
+.spec-set .is-focus:is(.toast,.empty-state,.dialog,.card) { outline-offset: 2px; }
+.spec-set .is-hover:is(.empty-state,.toast,.dialog) { border-color: var(--line-strong); background: var(--subtle); }
+.spec-set .is-disabled:is(.empty-state,.toast,.dialog) { background: var(--disabled); color: var(--muted); border-color: var(--line); }
+.spec-set .is-disabled .dialog-head { background: var(--disabled); }
+.spec-set .spec-feedback { display: grid; gap: 12px; }
+.spec-set .spec-feedback .toast { min-height: 52px; }
+.spec-set .toast .btn { flex: none; }
+.specimen #toast { bottom: 16px; }
+.specimen .sample-nav { display: flex; position: static; padding: 4px; margin-top: 16px; border: var(--border); border-radius: var(--radius); }
+.sample-nav .nav-item { min-width: var(--tap); }
+.spec-set .spec-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.spec-set .spec-actions > .btn { flex: 1 1 auto; }
+.spec-set .spec-fields { display: grid; gap: 12px; }
+.spec-set .spec-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.spec-set .spec-chips + .spec-chips { margin-top: 12px; }
+.spec-set .spec-actions + h3, .spec-set .spec-chips + h3 { margin: 20px 0 12px; }
+.spec-set .specimen .spec-state-note { font-size: 13px; color: var(--muted); }
+.specimen .spec-state-note strong { color: var(--ink); }
+@container example (max-width: 840px) {
+  .spec-set .spec-results, .spec-pair { grid-template-columns: minmax(0,1fr); }
+  .spec-set { padding-inline: 16px; }
+  .spec-pair { gap: 24px; }
+}
+@container example (max-width: 560px) {
+  .spec-set { --control: 52px; }
+  .spec-set .module-title { gap: 8px; }
+  .spec-set .order-panel h2 { font-size: 22px; }
+  .spec-set .order-panel .toolbar > * { flex: 1 1 100%; max-width: none; }
+  .spec-set .spec-results .card { padding: 16px; }
+  .spec-set .spec-results .card-meta button { width: 100%; }
+  .spec-set .spec-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .spec-set .spec-actions button { padding-inline: 8px; }
+  .spec-set .dialog-body { padding: 16px; }
+  .spec-set .dialog-head { padding: 12px 16px; }
+  .spec-set .action-bar button { flex: 1 1 auto; }
+  .spec-set .spec-fields .form-grid { grid-template-columns: minmax(0,1fr); }
+  .spec-set .table { min-width: 0; }
+  .spec-set .table :is(th,td):is(:nth-child(3),:nth-child(4)) { display: none; }
+  .spec-set .table :is(th,td) { padding-inline: 4px; }
+  .spec-set .tab { padding-inline: 8px; }
+  .spec-set .btn { font-size: 16px; }
+}
+@container example (max-width: 350px) {
+  .spec-set .table :is(th,td):nth-child(2) { display: none; }
+}
+@media (max-width: 700px) {
+  .spec-inner { padding: 12px 16px; gap: 12px; }
+  .spec-sizes, .spec-states { display: grid; width: 100%; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+  .spec-sizes button, .spec-states button { padding: 4px; font-size: 13px; gap: 4px; }
+  .spec-sizes .icon { --icon: 16px; }
+  .spec-width { display: none; }
+  #spec-canvas[data-width="1280"] .spec-set .spec-fields .form-grid { grid-template-columns: 1fr 1fr; }
+  .spec-title h1 { font-size: 15px; }
+}

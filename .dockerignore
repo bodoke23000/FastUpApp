@@ -1,0 +1,16 @@
+node_modules
+.git
+.tools
+.env
+.env.*
+!.env.example
+data
+backups
+coverage
+test-results
+*.log
+*.enc
+*.pem
+*.key
+*.pfx
+*.p12

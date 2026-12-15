@@ -9,6 +9,7 @@ import { seedData } from './seed.js';
 import { maintenanceTick } from './maintenance.js';
 import { validateWorkbookArchive } from './xlsx.js';
 import { startServer } from './startup.js';
+import { findMachine,machineSummary,renderMachinePage,renderMissingPage } from './machine-page.js';
 import { assert,DomainError,ROLES,project,reports,emptyState } from './domain.js';
 
 const root=fileURLToPath(new URL('../public/',import.meta.url));
@@ -29,6 +30,15 @@ export async function createApp(options={}){
    const url=new URL(req.url,'http://localhost');const path=url.pathname;
    if(path==='/healthz')return json({status:'ok'});
    if(path==='/readyz'){await store.db.query('SELECT 1');return json({status:'ready'});}
+   // Public machine page behind the QR labels: on in demo mode, otherwise only when enabled.
+   const machine=path.match(/^\/m\/([^/]+)\/?$/);
+   if(machine&&(demo||process.env.PUBLIC_MACHINE_PAGES==='true')){
+    assert(req.method==='GET'||req.method==='HEAD','Método no permitido',405);
+    let code='';try{code=decodeURIComponent(machine[1]).slice(0,60);}catch{}
+    const state=await store.load(),asset=findMachine(state,code,url.searchParams.get('site')||undefined);
+    const html=asset?renderMachinePage(machineSummary(state,asset)):renderMissingPage(code);
+    res.writeHead(asset?200:404,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'});return res.end(req.method==='HEAD'?undefined:html);
+   }
    if(path==='/api/config'&&req.method==='GET')return json({app:'fast-up',demo,database:store.mode,version:'1.1.0'});
    if(path.startsWith('/api/')){
     if(!['GET','POST'].includes(req.method))throw new DomainError('Método no permitido',405);
@@ -76,7 +86,7 @@ export async function createApp(options={}){
      const s=await store.load(),view=project(s,u,site,await store.users()),id=url.searchParams.get('id');assert(view.documents.some(d=>d.id===id),'Archivo no encontrado',404);const doc=(await store.db.query("SELECT data FROM records WHERE kind='documents' AND id=$1 AND site_id=$2",[id,site])).rows[0].data;res.writeHead(200,{'Content-Type':doc.mime,'Content-Disposition':`attachment; filename="${doc.name.replace(/[^\w. -]/g,'_')}"`,'Cache-Control':'no-store'});return res.end(Buffer.from(doc.base64,'base64'));
     }
     if(path==='/api/qr'){
-     const assetId=url.searchParams.get('asset');const asset=(await store.load()).assets.find(a=>a.id===assetId&&a.siteId===site);assert(asset,'Activo no encontrado',404);const QR=(await import('qrcode')).default;const origin=process.env.PUBLIC_ORIGIN||`http://${req.headers.host}`;const svg=await QR.toString(`${origin}/?asset=${encodeURIComponent(asset.id)}&site=${encodeURIComponent(site)}`,{type:'svg',margin:2});res.writeHead(200,{'Content-Type':'image/svg+xml'});return res.end(svg);
+     const assetId=url.searchParams.get('asset');const asset=(await store.load()).assets.find(a=>a.id===assetId&&a.siteId===site);assert(asset,'Activo no encontrado',404);const QR=(await import('qrcode')).default;const origin=process.env.PUBLIC_ORIGIN||`http://${req.headers.host}`;const svg=await QR.toString(`${origin}/m/${encodeURIComponent(asset.code)}?site=${encodeURIComponent(site)}`,{type:'svg',margin:2});res.writeHead(200,{'Content-Type':'image/svg+xml'});return res.end(svg);
     }
     if(path==='/api/integrations'){
      assert(u.role==='admin','Solo administración',403);return json({configured:!!process.env.WEBHOOK_URL,events:(await store.db.query('SELECT id,site_id,attempts,delivered_at,next_attempt_at,last_error FROM integration_outbox WHERE site_id=$1 ORDER BY next_attempt_at DESC LIMIT 100',[site])).rows});
@@ -90,8 +100,15 @@ export async function createApp(options={}){
     throw new DomainError('Ruta no encontrada',404);
    }
    assert(req.method==='GET'||req.method==='HEAD','Método no permitido',405);
-   const decoded=decodeURIComponent(path),file=resolve(root,'.'+(decoded==='/'?'/index.html':decoded));assert(file.startsWith(root.endsWith(sep)?root:root+sep),'Ruta inválida',403);const bytes=await readFile(file).catch(()=>{throw new DomainError('No encontrado',404);});
-   const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[extname(file)]||'application/octet-stream';res.writeHead(200,{'Content-Type':mime,'Cache-Control':file.endsWith('sw.js')?'no-cache':'no-cache'});res.end(req.method==='HEAD'?undefined:bytes);
+   const decoded=decodeURIComponent(path);
+   // An older extraction may have left public copies of the catalogue behind.
+   if(/^\/specimen\.(html|js|css)$/i.test(decoded))throw new DomainError('No encontrado',404);
+   const specimen = process.argv.includes('--dev-ui') && process.env.NODE_ENV!=='production'
+     && ['/dev/specimen.html','/dev/specimen.js','/dev/specimen.css'].includes(decoded);
+   const file=specimen?fileURLToPath(new URL('..'+decoded,import.meta.url)):resolve(root,'.'+(decoded==='/'?'/index.html':decoded));
+   assert(specimen||file.startsWith(root.endsWith(sep)?root:root+sep),'Ruta inválida',403);
+   const bytes=await readFile(file).catch(()=>{throw new DomainError('No encontrado',404);});
+   const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[extname(file)]||'application/octet-stream';res.writeHead(200,{'Content-Type':mime,'Cache-Control':file.endsWith('sw.js')?'no-cache':'no-cache'});res.end(req.method==='HEAD'?undefined:bytes);
   }catch(error){const status=error.status||(error.code==='23505'?409:500);if(status===500)console.error(JSON.stringify({requestId,error:error.message}));json({error:status===500?'Error del servidor. Conserva el registro e intenta nuevamente.':error.message,details:error.details||{},requestId},status);}
  });
  let ticking=false;const timer=setInterval(async()=>{if(ticking)return;ticking=true;try{await maintenanceTick(store);await deliverOutbox(store);}catch(e){console.error('Background job failed:',e.message);}finally{ticking=false;}},60000);timer.unref();server.on('close',()=>clearInterval(timer));return {server,store};

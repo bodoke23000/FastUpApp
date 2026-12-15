@@ -51,7 +51,19 @@ The implementation reference for payload validation and transitions is `public/d
 | Files | `document.add` |
 | Resources | `resource.create`, `resource.update` |
 | Imports | `import.preview`, `import.commit`, `import.reverse`, `history.preview`, `history.commit`, `history.reverse` |
+| Spare-part requests | `partRequest.create`, `partRequest.decide`, `partRequest.cancel` |
 | Exceptions | `notice.ack`, `conflict.resolve` |
+
+`order.assign` (supervisor or administrator) takes `{id, technicianIds:[...], leadId?, reason}`. All IDs must be active technicians of the plant. Technicians added to the team must be available; someone already on the team may stay while marked unavailable. `leadId` must belong to the team; if omitted, the first technician leads. Every assignment appends `{at, by, technicianIds, leadId, previousLeadId, added, removed, reason}` to the order's `assignmentHistory`. Only assigned technicians can record work on the order; work recorded by a technician who is later removed stays on the order. The order must not be closed, and a Registrada order becomes Asignada.
+
+Spare-part requests (`partRequests`, codes `SR-0001`…):
+- `partRequest.create` `{orderId, partId, quantity, note?}`: a technician on the order's team, or a supervisor or administrator. The order must be open and the part in the plant catalog; quantity must be above 0. Status starts as `Pendiente` and supervisors are notified.
+- `partRequest.decide` `{id, decision:'approve'|'reject', note}`: supervisor or administrator, only while `Pendiente`; a rejection requires `note`. Approval creates an `Activa` reservation for the order when free stock (stock minus active reservations) covers the quantity, and stores its `reservationId`; otherwise the request is approved with `needsPurchase:true` and nothing is reserved. The warehouse is notified (`Preparar repuesto` or `Repuesto por comprar`) and the requester gets a personal notice.
+- `partRequest.cancel` `{id, reason?}`: the requester or supervision, only while `Pendiente`.
+- Closing or cancelling an order cancels its pending requests. Delivery stays a normal `stock.move` issue, which consumes the reservation.
+- Visibility: technicians see requests on their own orders and their own requests; warehouse sees approved requests; operators see none; other roles see all.
+
+Notices may carry `userIds`. A notice is shown to users of its `targetRole` and, when `userIds` is present, only to those people (administrators see all). `order.assign` now targets the assigned team, and request decisions target the requester.
 
 Changes are atomic. Standard PostgreSQL serializes domain mutations with an advisory transaction lock. Database uniqueness constraints protect asset and part codes within a plant.
 
@@ -69,12 +81,20 @@ Authenticated requests may send `X-Workspace-User`. If it differs from the sessi
 | `POST /api/sites` | Admin; create plant and grant the creating administrator access |
 | `POST /api/import-file` | Admin; parse base64 XLSX into rows, followed by explicit staged import actions |
 | `GET /api/document?site=&id=` | Download an authorized attachment |
-| `GET /api/qr?site=&asset=` | Generate an authenticated asset QR label |
+| `GET /api/qr?site=&asset=` | Authenticated SVG QR label pointing to `<origin>/m/<code>?site=<site>` |
 | `GET /api/export?site=` | Admin; plant records, file content, user profiles, and recent audit export |
 | `GET /api/integrations?site=` | Admin; webhook configuration state and delivery results |
 | `GET /api/health?site=` | Admin; database mode, uptime, record counts, pending events |
 
 The plant export is a portability document, not a full recovery backup. Use the encrypted snapshot tool for complete audit/receipt/account recovery.
+
+## Public machine page
+
+`GET /m/:code[?site=]` returns a server-rendered HTML page (no scripts) for one active machine, matched case-insensitively by code. It is available in demo mode, and otherwise only with `PUBLIC_MACHINE_PAGES=true`; when disabled the path is not routed (404). With several plants sharing a code, `site` selects one; an ambiguous, unknown or retired code returns a 404 page.
+
+The page shows: code, name, line and location; status *Operativa / Atención / Detenida* from the same rules as `plantStatus` (a line takes its worst machine's status); the open stop's reason, start and duration; open orders (code, type, status, priority, overdue); the last completed order date and type; the next active preventive plan; and links to `/?report=<assetId>&site=` and `/?asset=<assetId>&site=`. It never includes people, costs, notes, blockers, stock or other machines. Responses carry `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow` and the normal security headers. The service worker does not answer `/m/` navigations from its cache.
+
+In the app, `?report=<assetId>` opens the fault form for that machine once the user (operator, technician or supervisor) is signed in and the local copy is ready; other roles, and `?asset=`, open the machine detail. Both parameters are removed from the address after use.
 
 ## External integration delivery
 

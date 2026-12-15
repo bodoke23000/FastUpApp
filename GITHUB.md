@@ -2,6 +2,8 @@
 
 The project is prepared for a repository. No repository has been created or uploaded during this redesign.
 
+After downloading a ZIP from GitHub, use **Extract All** before running `Start-FastUp.cmd`. Run the launcher inside the extracted folder beside `package.json` and `scripts`. The demo does not depend on an environment template; `.env.example` should still be included in the repository as an optional deployment reference.
+
 1. Extract `Fast-Up-App.zip` and open a terminal inside the extracted `fast-up` folder.
 2. Create an empty repository in your GitHub account. Leave the initial README, license and gitignore unchecked because this folder already contains project files.
 3. Run these commands, replacing `YOUR-ACCOUNT` and the repository name:

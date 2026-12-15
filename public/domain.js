@@ -2,7 +2,7 @@ const randomUUID = () => globalThis.crypto.randomUUID();
 const operationIds = new WeakMap();
 const nextId = state => { const sequence=operationIds.get(state); return sequence ? `${sequence.actor}:${sequence.operation}:${++sequence.index}` : randomUUID(); };
 
-export const KINDS = ['sites','assets','requests','orders','interventions','parts','movements','reservations','plans','readings','downtime','templates','notices','imports','resources','expenses','conflicts','exposure','documents'];
+export const KINDS = ['sites','assets','requests','orders','interventions','parts','movements','reservations','plans','readings','downtime','templates','notices','imports','resources','expenses','conflicts','exposure','documents','partRequests'];
 export const STATES = ['Registrada','Asignada','En proceso','En espera de repuesto','En prueba','Finalizada','Cancelada'];
 export const ROLES = ['admin','supervisor','technician','operator','warehouse','manager'];
 const CLOSED = ['Finalizada','Cancelada'];
@@ -21,7 +21,8 @@ const version=(x,action)=>assert(Number.isInteger(action.expectedVersion)&&x.ver
 const bump=x=>{x.version++;x.updatedAt=new Date().toISOString();return x;};
 const nextCode=(s,kind,prefix)=>`${prefix}-${String(Math.max(0,...s[kind].map(x=>Number(x.code?.split('-').at(-1))||0))+1).padStart(4,'0')}`;
 const add=(s,kind,site,fields)=>{const x={...fields,id:nextId(s),siteId:site,version:1,createdAt:fields.createdAt||new Date().toISOString()};s[kind].push(x);return x;};
-const notice=(s,site,title,body,targetRole='supervisor',orderId=null)=>add(s,'notices',site,{title,body,targetRole,orderId,ackBy:[]});
+// userIds (optional) narrows a notice to specific people within its role.
+const notice=(s,site,title,body,targetRole='supervisor',orderId=null,userIds=null)=>add(s,'notices',site,{title,body,targetRole,orderId,ackBy:[],...(userIds?{userIds}:{})});
 const operatorOwn=(u,x)=>assert(u.role!=='operator'||x.requesterId===u.id,'Solo puedes consultar tus avisos',403);
 const accessOrder=(s,id,site,u)=>{const o=get(s,'orders',id,site);assert(u.role!=='operator','Esta acción requiere mantenimiento',403);assert(u.role!=='technician'||o.technicianIds.includes(u.id),'La orden no está asignada a ti',403);return o;};
 const openOrder=(s,id,site,u)=>{const o=accessOrder(s,id,site,u);assert(!CLOSED.includes(o.status),'La orden está cerrada; requiere revisión del supervisor',409,{current:o});return o;};
@@ -44,6 +45,8 @@ function applyTemplate(s,o,templateId,site){if(!templateId)return;const t=get(s,
 export function execute(state,user,action,users=[]){
  assert(action&&typeof action.type==='string'&&action.payload&&typeof action.payload==='object','Acción inválida',400);
  const site=action.siteId;assert(user.siteIds.includes(site),'Sin acceso a esta planta',403);
+ // Workspaces cached before a record kind existed still execute new actions.
+ for(const k of KINDS)state[k]??=[];
  const s=state,p=action.payload,at=action.occurredAt?date(action.occurredAt,'Fecha del registro'):new Date().toISOString();
  assert(Date.parse(at)<=Date.now()+300000,'La fecha no puede estar en el futuro');
  operationIds.set(s,{actor:user.id,operation:action.operationId||randomUUID(),index:0});
@@ -72,8 +75,14 @@ export function execute(state,user,action,users=[]){
   can(user,'supervisor');assert(['Correctiva','Preventiva','Inspección','Mejora'].includes(p.type),'Tipo inválido');result=createOrder(s,site,p,user,at);applyTemplate(s,result,p.templateId,site);
  }else if(type==='order.assign'){
   can(user,'supervisor');result=get(s,'orders',p.id,site);version(result,action);assert(!CLOSED.includes(result.status),'Orden cerrada');assert(Array.isArray(p.technicianIds)&&p.technicianIds.length,'Selecciona al menos un técnico');
-  const ids=[...new Set(p.technicianIds)];ids.forEach(id=>{const tech=users.find(u=>u.id===id&&u.active&&u.siteIds.includes(site)&&u.role==='technician');assert(tech,'Técnico no disponible');assert(tech.available!==false,'El técnico está marcado como no disponible');});
-  result.technicianIds=ids;result.leadId=ids.includes(p.leadId)?p.leadId:ids[0];result.assignmentReason=required(p.reason||'Asignación inicial','Motivo');if(result.status==='Registrada')result.status='Asignada';bump(result);notice(s,site,'Trabajo asignado',result.code,'technician',result.id);
+  const ids=[...new Set(p.technicianIds)],previous=result.technicianIds||[];
+  // Newly added technicians must be available; someone already on the team may stay while unavailable.
+  ids.forEach(id=>{const tech=users.find(u=>u.id===id&&u.active&&u.siteIds.includes(site)&&u.role==='technician');assert(tech,'Técnico no disponible');assert(previous.includes(id)||tech.available!==false,'El técnico está marcado como no disponible');});
+  assert(p.leadId===undefined||p.leadId===null||p.leadId===''||ids.includes(p.leadId),'El responsable principal debe estar en el equipo');
+  const leadId=ids.includes(p.leadId)?p.leadId:ids[0],reason=required(p.reason||'Asignación inicial','Motivo');
+  result.assignmentHistory??=[];result.assignmentHistory.push({at,by:user.id,technicianIds:ids,leadId,previousLeadId:result.leadId||null,added:ids.filter(id=>!previous.includes(id)),removed:previous.filter(id=>!ids.includes(id)),reason});
+  result.technicianIds=ids;result.leadId=leadId;result.assignmentReason=reason;if(result.status==='Registrada')result.status='Asignada';bump(result);
+  const person=id=>users.find(u=>u.id===id)?.name||id;notice(s,site,'Trabajo asignado',`${result.code}: ${[leadId,...ids.filter(id=>id!==leadId)].map((id,i)=>person(id)+(i?'':' (responsable)')).join(', ')}`,'technician',result.id,ids);
  }else if(type==='order.update'){
   can(user,'supervisor');result=get(s,'orders',p.id,site);version(result,action);assert(!CLOSED.includes(result.status),'Orden cerrada');
   if(p.priority!==undefined){assert(['Alta','Media','Baja'].includes(p.priority),'Prioridad inválida');result.priority=p.priority;result.priorityReason=required(p.reason,'Motivo del cambio');}
@@ -95,6 +104,7 @@ export function execute(state,user,action,users=[]){
   }
   if(p.status==='Cancelada'&&result.planId)completePlan(s,result,at);
   if(CLOSED.includes(p.status))s.reservations.filter(r=>r.orderId===result.id&&r.status==='Activa').forEach(r=>{r.status='Liberada';bump(r);bump(get(s,'parts',r.partId,site));});
+  if(CLOSED.includes(p.status))s.partRequests.filter(r=>r.orderId===result.id&&r.status==='Pendiente').forEach(r=>{r.status='Cancelada';r.decision={by:user.id,at,note:'Orden cerrada'};bump(r);});
   result.status=p.status;bump(result);notice(s,site,'Cambio de estado',`${result.code}: ${p.status}`,'supervisor',result.id);
  }else if(type==='order.test'){
   can(user,'technician','supervisor');result=openOrder(s,p.id,site,user);version(result,action);assert(result.status==='En prueba','La orden debe estar en prueba');
@@ -192,6 +202,26 @@ export function execute(state,user,action,users=[]){
   can(user,'admin');result=get(s,'imports',p.id,site);version(result,action);assert(result.status==='Importado','Lote no reversible');required(p.reason,'Motivo');
   result.createdIds.forEach(c=>{const x=get(s,result.kind,c.id,site);assert(x.version===c.version,'Un registro importado fue modificado; requiere corrección manual');assert(!s.orders.some(o=>o.assetId===x.id)&&!s.movements.some(m=>m.partId===x.id)&&!s.plans.some(p=>p.assetId===x.id)&&!s.downtime.some(d=>d.assetId===x.id)&&!s.requests.some(r=>r.assetId===x.id),'El lote ya tiene registros dependientes');});
   const ids=new Set(result.createdIds.map(c=>c.id));s[result.kind]=s[result.kind].filter(x=>!ids.has(x.id));result.status='Revertido';result.reason=p.reason;bump(result);
+ }else if(type==='partRequest.create'){
+  can(user,'technician','supervisor');const o=openOrder(s,p.orderId,site,user);const part=get(s,'parts',p.partId,site);const quantity=number(p.quantity,'Cantidad',0.0001);
+  result=add(s,'partRequests',site,{code:nextCode(s,'partRequests','SR'),orderId:o.id,assetId:o.assetId,partId:part.id,quantity,unit:part.unit,note:text(p.note),requesterId:user.id,status:'Pendiente',decision:null,reservationId:null,needsPurchase:false,occurredAt:at});
+  notice(s,site,'Solicitud de repuesto',`${result.code} · ${o.code}: ${quantity} ${part.unit} ${part.code} ${part.name}`,'supervisor',o.id);
+ }else if(type==='partRequest.decide'){
+  can(user,'supervisor');result=get(s,'partRequests',p.id,site);version(result,action);assert(result.status==='Pendiente','La solicitud ya fue resuelta',409,{current:result});assert(['approve','reject'].includes(p.decision),'Decisión inválida');
+  const o=get(s,'orders',result.orderId,site),part=get(s,'parts',result.partId,site);
+  if(p.decision==='reject'){result.status='Rechazada';result.decision={by:user.id,at,note:required(p.note,'Motivo del rechazo')};}
+  else{
+   assert(!CLOSED.includes(o.status),'Orden cerrada');result.status='Aprobada';result.decision={by:user.id,at,note:text(p.note)};
+   // Approval reserves free stock for the order; without enough stock it is approved for purchase.
+   if(available(s,part)>=result.quantity){const reservation=add(s,'reservations',site,{partId:part.id,orderId:o.id,quantity:result.quantity,status:'Activa',by:user.id,partRequestId:result.id});result.reservationId=reservation.id;bump(part);}else result.needsPurchase=true;
+   notice(s,site,result.needsPurchase?'Repuesto por comprar':'Preparar repuesto',`${result.code} · ${o.code}: ${result.quantity} ${result.unit} ${part.code} ${part.name}${result.needsPurchase?' (sin stock suficiente)':''}`,'warehouse',o.id);
+  }
+  bump(result);const requester=users.find(u=>u.id===result.requesterId);
+  notice(s,site,result.status==='Aprobada'?'Solicitud aprobada':'Solicitud rechazada',`${result.code} · ${o.code}: ${part.code} × ${result.quantity}${result.needsPurchase?' · por comprar':''}${result.decision.note?' — '+result.decision.note:''}`,requester?.role||'technician',o.id,[result.requesterId]);
+ }else if(type==='partRequest.cancel'){
+  can(user,'technician','supervisor');result=get(s,'partRequests',p.id,site);version(result,action);
+  assert(result.requesterId===user.id||['supervisor','admin'].includes(user.role),'Solo quien solicitó o supervisión puede cancelar',403);assert(result.status==='Pendiente','La solicitud ya fue resuelta',409,{current:result});
+  result.status='Cancelada';result.decision={by:user.id,at,note:text(p.reason)||'Cancelada por quien solicitó'};bump(result);
  }else throw new DomainError('Acción desconocida',400);
  return {state:s,result,audit:{id:randomUUID(),siteId:site,actorId:user.id,operation:type,subjectId:result?.id||p.id||null,occurredAt:at,details:{payload:p,result}}};
 }
@@ -212,10 +242,11 @@ export function generatePlans(s,site,u,at=new Date().toISOString()){
 }
 export function project(state,user,site,users){
  assert(user.siteIds.includes(site),'Sin acceso a esta planta',403);const s=structuredClone(state);for(const k of KINDS)s[k]=s[k].filter(x=>x.siteId===site||k==='sites'&&user.siteIds.includes(x.id));
- if(user.role==='operator'){s.requests=s.requests.filter(x=>x.requesterId===user.id);for(const k of ['orders','interventions','parts','movements','reservations','plans','readings','templates','imports','resources','expenses','conflicts','exposure','documents'])s[k]=[];}
- if(user.role==='technician'){s.requests=[];s.imports=[];s.expenses=[];s.conflicts=s.conflicts.filter(c=>c.userId===user.id);}
+ if(user.role==='operator'){s.requests=s.requests.filter(x=>x.requesterId===user.id);for(const k of ['orders','interventions','parts','movements','reservations','plans','readings','templates','imports','resources','expenses','conflicts','exposure','documents','partRequests'])s[k]=[];}
+ if(user.role==='technician'){s.requests=[];s.imports=[];s.expenses=[];s.conflicts=s.conflicts.filter(c=>c.userId===user.id);const mine=new Set(s.orders.filter(o=>o.technicianIds.includes(user.id)).map(o=>o.id));s.partRequests=s.partRequests.filter(r=>r.requesterId===user.id||mine.has(r.orderId));}
+ if(user.role==='warehouse')s.partRequests=s.partRequests.filter(r=>r.status==='Aprobada');
  if(user.role!=='admin'){s.imports=[];if(user.role!=='supervisor')s.conflicts=s.conflicts.filter(c=>c.userId===user.id);}
- s.notices=s.notices.filter(n=>n.targetRole===user.role||user.role==='admin');
+ s.notices=s.notices.filter(n=>user.role==='admin'||n.targetRole===user.role&&(!n.userIds||n.userIds.includes(user.id)));
  const costs=['admin','supervisor','manager','warehouse'].includes(user.role);if(!costs){const sensitive=new Set(['cost','costSnapshot','rateSnapshot','hourlyRate']);const redact=x=>{if(!x||typeof x!=='object')return;for(const key of Object.keys(x)){if(sensitive.has(key))delete x[key];else redact(x[key]);}};redact(s);}
  s.documents.forEach(d=>delete d.base64);
  s.users=users.filter(u=>u.siteIds.includes(site)).map(u=>{const {passwordHash,...profile}=u;if(!costs)delete profile.hourlyRate;return profile;});return s;
@@ -240,4 +271,37 @@ export function reports(s,site,from,to,filters={}){
  const expensesByCurrency={};s.expenses.filter(e=>e.siteId===site&&within(e.occurredAt)).forEach(e=>expensesByCurrency[e.currency]=(expensesByCurrency[e.currency]||0)+e.amount);
  const assetRows=s.assets.filter(a=>a.siteId===site).map(a=>{const stops=s.downtime.filter(d=>d.assetId===a.id&&Date.parse(d.startedAt)<end&&Date.parse(d.endedAt||new Date())>start);const duration=d=>Math.max(0,Math.min(end,Date.parse(d.endedAt||new Date()))-Math.max(start,Date.parse(d.startedAt)))/3600000;const failures=stops.filter(d=>!d.planned&&within(d.startedAt)).length;const exposures=s.exposure.filter(e=>e.assetId===a.id&&Date.parse(e.from)>=start&&Date.parse(e.to)<=end);const covered=exposures.reduce((n,e)=>n+Date.parse(e.to)-Date.parse(e.from),0)===end-start;const runtimeHours=covered?exposures.reduce((n,e)=>n+e.runtimeHours,0):null;const restored=s.downtime.filter(d=>d.assetId===a.id&&!d.planned&&d.endedAt&&within(d.endedAt));const restorationHours=restored.reduce((n,d)=>n+(Date.parse(d.endedAt)-Date.parse(d.startedAt))/3600000,0);return {id:a.id,code:a.code,name:a.name,plannedHours:stops.filter(d=>d.planned).reduce((n,d)=>n+duration(d),0),unplannedHours:stops.filter(d=>!d.planned).reduce((n,d)=>n+duration(d),0),failures,runtimeHours,mtbfHours:covered&&failures?runtimeHours/failures:null,meanRestorationHours:restored.length?restorationHours/restored.length:null};});
  return {from:new Date(start).toISOString(),to:new Date(end).toISOString(),created:inPeriod.length,open:orders.filter(o=>!CLOSED.includes(o.status)).length,overdue:orders.filter(o=>!CLOSED.includes(o.status)&&Date.parse(o.dueAt)<Date.now()).length,closed:closed.length,onTime:closed.filter(o=>o.completedAt<=o.dueAt).length,laborHours:labor,laborCost,unknownLaborCostEntries:intervention.filter(i=>i.rateSnapshot===null||i.rateSnapshot===undefined).length,partsByCurrency,expensesByCurrency,preventiveDue:orders.filter(o=>o.type==='Preventiva'&&within(o.dueAt)).length,preventiveOnTime:orders.filter(o=>o.type==='Preventiva'&&within(o.dueAt)&&o.completedAt&&o.completedAt<=o.dueAt).length,assets:assetRows,definitions:{period:'Días de cálculo en UTC; inicio incluido, fin excluido. Fechas de visualización en la zona horaria de la planta.',labor:'Suma de entradas por técnico, por fecha de término. No representa detención.',downtime:'Intersección de eventos de detención con el período. Finalizar OT no cierra la detención.',reliability:'MTBF = horas reales verificadas / fallas iniciadas. Solo se calcula con cobertura operativa completa y fallas > 0. Restauración media = duración completa de detenciones no planificadas cuyo retorno está en el período; incluye esperas.',costs:'Costos históricos conocidos; monedas separadas. Mano de obra usa la moneda base de la planta. Registros históricos sin tarifa no se valorizan.'}};
+}
+
+// Estado de planta (read only, works on any projected view). One status per machine:
+// Detenida = open unplanned stop; Atención = open planned stop, open Alta order,
+// overdue open order or fault report awaiting review; otherwise Operativa.
+// Assets that contain other assets are lines (group headers), not machines.
+export const PLANT_STATUSES=['Detenida','Atención','Operativa'];
+export function plantStatus(s,site,now=Date.now()){
+ const at=typeof now==='number'?now:Date.parse(now),HOUR=3600000;
+ const assets=s.assets.filter(a=>a.siteId===site&&a.status!=='Retirado');
+ const lineIds=new Set(assets.filter(a=>assets.some(c=>c.parentId===a.id)).map(a=>a.id));
+ const stops=s.downtime.filter(d=>d.siteId===site&&!d.endedAt).sort((a,b)=>a.startedAt.localeCompare(b.startedAt));
+ const open=s.orders.filter(o=>o.siteId===site&&!CLOSED.includes(o.status)),pending=s.requests.filter(r=>r.siteId===site&&r.status==='Por revisar');
+ const machines=assets.filter(a=>!lineIds.has(a.id)).map(a=>{
+  const stop=stops.find(d=>d.assetId===a.id)||null,reasons=[];
+  if(stop)reasons.push({kind:stop.planned?'planned-stop':'stop',text:(stop.planned?'Detención planificada: ':'Detenida: ')+stop.reason});
+  for(const o of open.filter(o=>o.assetId===a.id)){
+   if(Date.parse(o.dueAt)<at)reasons.push({kind:'overdue',text:`${o.code} vencida`,orderId:o.id});
+   else if(o.priority==='Alta')reasons.push({kind:'high',text:`${o.code} prioridad alta`,orderId:o.id});
+  }
+  const requests=pending.filter(r=>r.assetId===a.id).length;
+  if(requests)reasons.push({kind:'request',text:requests===1?'1 aviso por revisar':`${requests} avisos por revisar`});
+  const status=stop&&!stop.planned?'Detenida':reasons.length?'Atención':'Operativa';
+  return {id:a.id,code:a.code,name:a.name,location:a.location,lineId:lineIds.has(a.parentId)?a.parentId:null,status,reasons,stopId:stop?.id||null};
+ });
+ const counts=status=>Object.fromEntries(PLANT_STATUSES.map(x=>[x,status.filter(m=>m.status===x).length]));
+ const lines=[...assets.filter(a=>lineIds.has(a.id)).sort((a,b)=>a.code.localeCompare(b.code)),{id:null,code:'',name:'Sin línea asignada'}]
+  .map(l=>{const list=machines.filter(m=>m.lineId===l.id).sort((a,b)=>PLANT_STATUSES.indexOf(a.status)-PLANT_STATUSES.indexOf(b.status)||a.code.localeCompare(b.code));return {id:l.id,code:l.code,name:l.name,machineIds:list.map(m=>m.id),counts:counts(list)};})
+  .filter(l=>l.machineIds.length);
+ const byId=new Map(assets.map(a=>[a.id,a]));
+ const ranking=stops.filter(d=>byId.has(d.assetId)).map(d=>{const a=byId.get(d.assetId);return {stopId:d.id,assetId:a.id,code:a.code,name:a.name,lineId:lineIds.has(a.parentId)?a.parentId:null,startedAt:d.startedAt,hours:Math.max(0,(at-Date.parse(d.startedAt))/HOUR),planned:!!d.planned,reason:d.reason,
+  orders:(d.orderIds||[]).map(id=>s.orders.find(o=>o.id===id)).filter(Boolean).map(o=>({id:o.id,code:o.code,status:o.status,blocker:o.status==='En espera de repuesto'?o.blocker||'':''}))};});
+ return {machines,lines,ranking,counts:counts(machines)};
 }

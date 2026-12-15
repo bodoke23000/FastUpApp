@@ -25,7 +25,8 @@ test('admin online → offline → encrypted restart → reconnect completes the
   const perform=async(type,payload,record)=>{const result=await journal.enqueue(type,payload,record);if(connected)await journal.sync();return result.result;};
   const current=(kind,id)=>journal.state[kind].find(x=>x.id===id);
   for(const path of ['/api/config','/api/me','/api/health?site=plant-1','/api/integrations?site=plant-1','/api/audit?site=plant-1','/api/reports?site=plant-1'])await request(path);
-  for(const file of ['/','/app.js','/redesign.css','/domain.js','/journal.js','/storage.js','/sw.js','/manifest.webmanifest'])assert.equal((await fetch(origin+file)).status,200,file);
+  for(const file of ['/','/app.js','/tokens.css','/components.css','/icons.js','/inter-latin.woff2','/chips.js','/domain.js','/journal.js','/storage.js','/sw.js','/manifest.webmanifest'])assert.equal((await fetch(origin+file)).status,200,file);
+  for(const file of ['/specimen.html','/specimen.js','/dev/specimen.html','/dev/specimen.js','/dev/specimen.css'])assert.equal((await fetch(origin+file)).status,404,file);
   const asset=await perform('asset.create',{code:'QA-ADMIN-01',name:'Bomba de recorrido',location:'Planta de prueba',equipmentType:'Bomba',brand:'QA',model:'Fixture'});
   const order=await perform('order.create',{assetId:asset.id,title:'Mantenimiento del recorrido',type:'Correctiva',clearanceRequired:true});
   await perform('order.assign',{id:order.id,technicianIds:['technician'],reason:'Asignación del recorrido'},current('orders',order.id));
